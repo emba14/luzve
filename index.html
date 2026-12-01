@@ -53,9 +53,11 @@ small{color:var(--mut)}
       <div class="row"><b id="resumen">—</b><small id="hora"></small></div>
       <div class="row" style="margin-top:6px"><small id="be"></small><button class="btn2" id="refrescar" style="width:auto;padding:4px 10px;font-size:12px">Actualizar</button></div>
     </div>
+    <div class="card" id="senalCard" hidden style="margin-top:-2px">
+      <div class="row"><small id="senalTxt">—</small><small id="senalHora"></small></div>
+    </div>
     <div id="lista"></div>
   </section>
-
   <section id="reportar" hidden>
     <div class="card">
       <div class="row"><b>Reportar corte o retorno</b><small id="zonaR"></small></div>
@@ -122,6 +124,7 @@ const S={
   pg:  jget(K.pg,[]),
   pend:jget(K.pend,[]),
   pgRemote:[],
+  senal:{},
   be:  {ok:null,msg:''}
 };
 if(!S.dev){S.dev=uuid();jset(K.dev,S.dev);}
@@ -192,6 +195,10 @@ async function syncZona(){
     const rows=await sbGet('eventos?select=id,created_at,estado,municipio,parroquia,tipo,origen,nota&estado=eq.'+enc(edo.value)+'&municipio=eq.'+enc(mun.value)+'&created_at=gte.'+since+'&order=created_at.desc&limit=500');
     mergeEv(rows);
     S.pgRemote=await sbGet('programados?select=id,created_at,estado,municipio,parroquia,fecha,h0,h1,fuente,url_fuente,verificados&estado=eq.'+enc(edo.value)+'&municipio=eq.'+enc(mun.value)+'&order=fecha.asc&limit=200');
+    try{
+      const filasSenal=await sbGet('senal?select=tipo,nivel,variacion,valor,created_at&order=created_at.desc&limit=6');
+      S.senal={}; filasSenal.forEach(s=>{ if(!S.senal[s.tipo]) S.senal[s.tipo]=s; });
+    }catch(e){ S.senal={}; }
     S.be={ok:true,msg:'conectado'};
   }catch(e){S.be={ok:false,msg:String(e.message||e)};}
   render();
@@ -225,7 +232,14 @@ function estadoZona(nombre){
   if(vol>=1&&vol>=sin) return {c:'on',t:'CON LUZ',det:vol+' retornos · '+sin+' cortes'};
   if(activo) return {c:'prog',t:'PROGRAMADO',det:activo};
   if(flu>=2) return {c:'nod',t:'FLUCTUANDO',det:flu+' fluctuaciones · sin corte confirmado'};
+  if(nivelRed()==='caida') return {c:'prog',t:'POSIBLE CORTE',det:'sin reportes · internet nacional caído'};
   return {c:'nod',t:'SIN DATOS',det:'sin reportes en 40 min'};
+}
+function nivelRed(){
+  const s=(S.senal||{}).internet_ve;
+  if(!s) return 'normal';
+  if((Date.now()-new Date(s.created_at).getTime())>3*3600e3) return 'normal'; // dato viejo: no opinar
+  return s.nivel;
 }
 
 /* ===================== render ===================== */
@@ -244,6 +258,16 @@ function render(){
     S.be.ok?('<span class="pill ok">conectado'+(S.pend.length?' · '+S.pend.length+' en cola':'')+'</span>') :
     ('<span class="pill bad">error: '+String(S.be.msg).slice(0,60)+'</span>');
   $('#modo').textContent = online()? (S.be.ok?'Supabase · compartido':'Supabase · reintentando') : 'datos en este teléfono';
+
+  const sn=(S.senal||{}).internet_ve, snc=(S.senal||{}).internet_cantv;
+  if(sn){
+    const txt={normal:'Internet nacional: estable',baja:'Internet nacional: bajando',caida:'Internet nacional: CAÍDO'}[sn.nivel]||'Internet nacional: —';
+    const col={normal:'ok',baja:'',caida:'bad'}[sn.nivel]||'';
+    const extra=(sn.nivel!=='normal'&&snc)?(' · CANTV '+snc.nivel):'';
+    $('#senalTxt').innerHTML='<span class="'+col+'">'+txt+extra+'</span>'+(sn.variacion?(' ('+(sn.variacion*100).toFixed(0)+'%)'):'');
+    $('#senalHora').textContent='hace '+mins(new Date(sn.created_at).getTime())+' min';
+    $('#senalCard').hidden=false;
+  } else { $('#senalCard').hidden=true; }
 
   const prz=todosProg();
   $('#progList').innerHTML = prz.length? prz.map(p=>{

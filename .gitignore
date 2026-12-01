@@ -1,3 +1,4 @@
-.db-password.txt
-web/.chunks.json
 *.log
+.db-password.txt
+scripts/*.log
+web/.chunks.json

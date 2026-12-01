@@ -74,8 +74,20 @@ git -c "http.extraHeader=Authorization: Basic $AUTH" push
 - Fusionar señales: AC desconectado + pendiente de batería negativa + ping fallando; confirmar con ≥2 vecinos de la misma parroquia.
 - Nunca confundir "batería descargando" con corte. `origen` = manual | automatico | vecino.
 
+## Ingesta automática (sin usuarios), desde 1-dic-2026
+`scripts/sync.py` + `scripts/sync.cmd`, tarea de Windows **"LuzVE sync"** cada 30 min (Programador de tareas, `schtasks /Query /TN "LuzVE sync"`).
+
+- **Señal de red**: IODA (Georgia Tech), prefijos BGP visibles, cada 5 min. Se guardan dos series en `senal`: `internet_ve` (país) e `internet_cantv` (AS8048). Nivel según la mediana de los últimos 30 min contra la línea base de 24 h: `normal` (> -10 %), `baja` (≤ -10 %), `caida` (≤ -35 %).
+- **Prensa**: 7 RSS (El Pitazo, Efecto Cocuyo, TalCual, Noticia al Día, Monitoreamos, Caraota Digital, 2001). Solo pasa la nota que contiene palabra fuerte de corte ("apagón", "sin luz", "corte eléctrico", "racionamiento"…). Estado/municipio/parroquia por diccionario; **Noticia al Día** (Zulia) hereda el estado si no lo nombra. Se descartan las notas de obras de Corpoelec (hablan de mejoras, no de cortes).
+- Dedupe por `url_fuente` (índice único + `on_conflict`).
+- La app muestra la señal nacional y, si no hay reportes en la zona pero el internet del país cayó, pinta **POSIBLE CORTE** en ámbar en vez de "sin datos".
+- Log: `scripts/sync.log`. La tarea corre solo con la sesión de Windows abierta (Interactive); para que corra siempre haría falta registrarla como SYSTEM (requiere admin).
+
+Verificado: 2 filas de señal escritas y leídas por REST; detección probada con titulares reales y con un negativo (nota de obras) que se descarta.
+
 ## Pendiente (en orden)
-1. Job diario (cron Hermes) que revise prensa/CORPOELEC y cargue programados con `fuente` + `url_fuente`.
+1. Bot de WhatsApp como puerta de entrada (escribir "sin luz" → evento), para que reportar no requiera instalar la app.
 2. Detección automática en Android (TWA + plugin o Kotlin).
 3. Anti-abuso: límite de inserts por `device_id` — hoy cualquiera con la key puede escribir.
-4. Iconos PWA 192/512 (hoy el manifest no declara iconos; Chrome instala con icono genérico).
+4. VIIRS Black Marble diario (requiere cuenta Earthdata gratis) para histórico objetivo.
+
