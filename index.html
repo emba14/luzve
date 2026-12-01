@@ -1,0 +1,323 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LuzVE</title>
+<meta name="theme-color" content="#0e1116">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+:root{--bg:#0e1116;--card:#161b22;--line:#2a313c;--tx:#e6edf3;--mut:#8b949e;--on:#3fb950;--off:#f85149;--prog:#d29922;--acc:#58a6ff;--nod:#6e7681}
+*{box-sizing:border-box}body{margin:0;font:14px/1.4 system-ui,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--tx)}
+header{padding:14px 16px 8px;border-bottom:1px solid var(--line);display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+h1{font-size:17px;margin:0}.sub{color:var(--mut);font-size:12px}
+main{padding:12px;max-width:880px;margin:0 auto}
+.tabs{display:flex;gap:6px;margin:12px 0;flex-wrap:wrap}
+.tabs button{flex:1;min-width:70px;background:var(--card);color:var(--mut);border:1px solid var(--line);padding:9px;border-radius:8px;font-weight:600;font-size:13px;cursor:pointer}
+.tabs button.on{color:var(--tx);border-color:var(--acc)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:10px}
+.row{display:flex;justify-content:space-between;gap:8px;align-items:center}
+.badge{font-size:11px;padding:2px 8px;border-radius:20px;font-weight:700;white-space:nowrap}
+.b-off{background:#3d1418;color:var(--off)}.b-on{background:#0f2f19;color:var(--on)}
+.b-prog{background:#3a2d0d;color:var(--prog)}.b-nod{background:#21262d;color:var(--nod)}
+select,input,button{background:#0d1117;color:var(--tx);border:1px solid var(--line);border-radius:8px;padding:9px;font:inherit;width:100%}
+label{font-size:12px;color:var(--mut);display:block;margin:8px 0 4px}
+.btn{background:var(--acc);color:#06213f;font-weight:700;border:0;cursor:pointer}
+.btn2{background:#21262d;color:var(--tx);cursor:pointer}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+small{color:var(--mut)}
+.pill{display:inline-block;font-size:11px;padding:2px 7px;border-radius:20px;background:#21262d;color:var(--mut)}
+.ok{color:var(--on)}.bad{color:var(--off)}
+</style>
+</head>
+<body>
+<header>
+  <h1>⚡ LuzVE</h1>
+  <span class="sub" id="modo">modo local</span>
+</header>
+<main>
+  <div class="tabs">
+    <button class="on" data-t="estado">Estado</button>
+    <button data-t="reportar">Reportar</button>
+    <button data-t="programados">Programados</button>
+    <button data-t="historial">Historial</button>
+    <button data-t="ajustes">Ajustes</button>
+  </div>
+
+  <section id="estado">
+    <div class="grid">
+      <div><label>Estado</label><select id="sEdo"></select></div>
+      <div><label>Municipio</label><select id="sMun"></select></div>
+    </div>
+    <div class="card" style="margin-top:10px">
+      <div class="row"><b id="resumen">—</b><small id="hora"></small></div>
+      <div class="row" style="margin-top:6px"><small id="be"></small><button class="btn2" id="refrescar" style="width:auto;padding:4px 10px;font-size:12px">Actualizar</button></div>
+    </div>
+    <div id="lista"></div>
+  </section>
+
+  <section id="reportar" hidden>
+    <div class="card">
+      <div class="row"><b>Reportar corte o retorno</b><small id="zonaR"></small></div>
+      <label>Parroquia / sector</label><select id="rPar"></select>
+      <label>Tipo</label>
+      <select id="rTipo"><option value="corte">Se fue la luz</option><option value="retorno">Volvió la luz</option><option value="fluctuacion">Fluctuación / bajón</option></select>
+      <label>Nota (opcional)</label><input id="rNota" placeholder="Ej: sonó el transformador, huele a quemado">
+      <div style="height:10px"></div>
+      <button class="btn" id="enviar">Enviar reporte</button>
+      <p><small id="msg"></small></p>
+    </div>
+    <div class="card"><small>Con ≥3 reportes "sin luz" en la parroquia en los últimos 40 min se marca <b>SIN LUZ</b>; mayoría de "volvió" marca <b>CON LUZ</b>. Sin reportes se muestra <b>SIN DATOS</b>, nunca "con luz" por defecto.</small></div>
+  </section>
+
+  <section id="programados" hidden>
+    <div class="card">
+      <div class="row"><b>Programados</b><span class="badge b-prog">fuente en cada fila</span></div>
+      <p><small>Solo cortes anunciados. Sin fuente no se publica nada: la tabla de racionamiento que circula en redes no está verificada.</small></p>
+    </div>
+    <div id="progList"></div>
+    <div class="card">
+      <label>Parroquia / sector</label><select id="pPar"></select>
+      <div class="grid"><div><label>Fecha</label><input id="pFecha" type="date"></div>
+      <div><label>De / a</label><div class="grid"><input id="pH0" placeholder="08:00"><input id="pH1" placeholder="12:00"></div></div></div>
+      <label>Fuente</label><select id="pFuente"><option>CORPOELEC.gob.ve</option><option>Prensa</option><option>Comunidad</option></select>
+      <label>Enlace de la fuente (opcional)</label><input id="pUrl" placeholder="https://...">
+      <div style="height:10px"></div><button class="btn" id="pAdd">Agregar programado</button>
+    </div>
+  </section>
+
+  <section id="historial" hidden>
+    <div class="card"><div class="row"><b>Mis cortes registrados</b><small id="stats"></small></div></div>
+    <div id="hist"></div>
+  </section>
+
+  <section id="ajustes" hidden>
+    <div class="card">
+      <div class="row"><b>Backend Supabase</b><small id="cfgEstado">—</small></div>
+      <label>Project URL</label><input id="cfgUrl" placeholder="https://abcdxyz.supabase.co">
+      <label>anon / publishable key (pública, no la service_role)</label><input id="cfgKey" placeholder="eyJhbGciOi...">
+      <div style="height:10px"></div>
+      <div class="grid"><button class="btn" id="cfgSave">Guardar y probar</button><button class="btn2" id="cfgClear">Volver a modo local</button></div>
+      <p><small id="cfgMsg"></small></p>
+    </div>
+    <div class="card"><small>Sin configurar, todo se guarda en este teléfono y la app funciona igual, solo que sin ver reportes de otros. Con URL + anon key los reportes se comparten por zona.</small></div>
+  </section>
+</main>
+
+<script>
+/* ===================== estado y almacenamiento ===================== */
+const K={ev:'luzve_ev',pg:'luzve_pg',pend:'luzve_pend',cfg:'luzve_cfg',dev:'luzve_dev',zona:'luzve_zona'};
+/* Proyecto LuzVE. La publishable key es pública por diseño (RLS protege los datos). */
+const DEF={url:'https://toqqldybphdpuynicrjr.supabase.co',key:'sb_publishable_vDvpjQJmnqJ8b7wKI8BnIQ_KeQQbL4B'};
+const jget=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v==null?d:v}catch(e){return d}};
+const jset=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+const uuid=()=>{try{return crypto.randomUUID()}catch(e){return 'l-'+Date.now().toString(36)+Math.random().toString(36).slice(2,8)}};
+const enc=encodeURIComponent;
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+
+const S={
+  dev: jget(K.dev,null),
+  cfg: jget(K.cfg,DEF),
+  ev:  jget(K.ev,[]),
+  pg:  jget(K.pg,[]),
+  pend:jget(K.pend,[]),
+  pgRemote:[],
+  be:  {ok:null,msg:''}
+};
+if(!S.dev){S.dev=uuid();jset(K.dev,S.dev);}
+const online=()=>!!(S.cfg.url&&S.cfg.key);
+const VENTANA=40;
+const mins=t=>Math.round((Date.now()-t)/60000);
+
+const DIVISION = {
+ "Zulia":{"Maracaibo":["Idelfonso Vásquez","Venancio Pulgar","Caracciolo Parra Pérez","Olegario Villalobos","Chiquinquirá","Juana de Ávila","Coquivacoa","San Isidro","Antonio Borjas Romero","Raúl Leoni","Cacique Mara","Francisco E. Bustamante","Bolívar","Luis Hurtado Higuera","Santa Lucía"],
+  "San Francisco":["San Rafael","El Bajo","Nueva San Francisco"],"Cabimas":["Carmen Herrera","Germán Ríos Linares","Ambrosio"],
+  "Machiques":["Machiques","Tucucu"],"Villa del Rosario":["Villa del Rosario","El Rosario de Perijá"],"Jesús Enrique Lossada":["La Concepción","Sinamaica"]},
+ "Distrito Capital":{"Libertador":["Catia","Petare","Antímano","El Valle","Caricuao","El Recreo","La Candelaria"]},
+ "Miranda":{"Sucre":["Leoncio Martínez","Filas de Mariche"],"Baruta":["Baruta","Las Minas"],"Chacao":["Chacao","Casanova","Los Palos Grandes"],"Guaicaipuro":["Los Teques","Cecilio Acosta"]},
+ "Carabobo":{"Valencia":["San José","San Blas","La Candelaria","Catedral","El Socorro"],"Naguanagua":["Naguanagua"],"San Diego":["San Diego"]},
+ "Lara":{"Iribarren":["Santa Rosa","Catedral","Juan de Villegas","Tamaca"]},
+ "Anzoátegui":{"Sotillo":["Puerto La Cruz","Pozuelos"],"Anaco":["Anaco","Viento Fresco"],"Bolívar":["Lechería","El Tigre"]},
+ "Táchira":{"San Cristóbal":["Pueblo Nuevo","La Concordia"]},"Mérida":{"Libertador":["Zumba","Milla"]},
+ "Aragua":{"Girardot":["Las Delicias","Candelaria"],"Santiago Mariño":["Turmero","Samanes"]},
+ "Bolívar":{"Heres":["Ciudad Bolívar"],"Caroní":["San Félix","Alta Vista"]},
+ "Falcón":{"Miranda":["Coro","San Gabriel"],"Colina":["La Vela de Coro"]},
+ "Portuguesa":{"Páez":["Acarigua","Araure"]},"Barinas":{"Barinas":["Alto Barinas"]},"Sucre":{"Sucre":["Cumaná"]},
+ "Monagas":{"Maturín":["Punta de Mata"]},"Trujillo":{"Valera":["Valera"]},"Yaracuy":{"San Felipe":["San Felipe"]},
+ "Cojedes":{"Ezequiel Zamora":["San Carlos"]},"Guárico":{"Infante":["Valle de la Pascua"]},"Apure":{"San Fernando":["San Fernando"]},
+ "Vargas":{"Vargas":["Maiquetía","Catia La Mar"]},"Nueva Esparta":{"Mariño":["Porlamar","Pampatar"]},
+ "Delta Amacuro":{"Tucupita":["Tucupita"]},"Amazonas":{"Atures":["Puerto Ayacucho"]}
+};
+
+const edo=$('#sEdo'), mun=$('#sMun'), par=$('#lista');
+Object.keys(DIVISION).forEach(e=>edo.add(new Option(e,e)));
+const zona=jget(K.zona,{e:'Zulia',m:'Maracaibo'});
+if(DIVISION[zona.e]) edo.value=zona.e;
+function fillMun(nom){
+  mun.innerHTML='';
+  Object.keys(DIVISION[edo.value]).forEach(m=>mun.add(new Option(m,m)));
+  if(nom && DIVISION[edo.value][nom]) mun.value=nom;
+  jset(K.zona,{e:edo.value,m:mun.value});
+  fillPar(); render();
+}
+function fillPar(){
+  const list=DIVISION[edo.value][mun.value]||[];
+  ['#rPar','#pPar'].forEach(sel=>{const s=$(sel);const prev=s.value;s.innerHTML='';list.forEach(x=>s.add(new Option(x,x)));if(prev&&list.includes(prev))s.value=prev;});
+  $('#zonaR').textContent=edo.value+' · '+mun.value;
+}
+edo.onchange=()=>{fillMun(); syncZona();};
+mun.onchange=()=>{jset(K.zona,{e:edo.value,m:mun.value});fillPar();render();syncZona();};
+fillMun(zona.m);
+
+/* ===================== backend ===================== */
+const base=()=>String(S.cfg.url||'').replace(/\/+$/,'');
+const H=()=>({apikey:S.cfg.key,Authorization:'Bearer '+S.cfg.key,'Content-Type':'application/json'});
+async function sbGet(path){
+  const r=await fetch(base()+'/rest/v1/'+path,{headers:H()});
+  if(!r.ok) throw new Error(r.status+' '+String(await r.text()).slice(0,120));
+  return r.json();
+}
+const normEv=r=>({id:r.id,ts:new Date(r.created_at||r.ts).getTime(),estado:r.estado,municipio:r.municipio,
+  parroquia:r.parroquia,tipo:r.tipo,origen:r.origen||'manual',nota:r.nota||''});
+function mergeEv(rows){
+  const m=new Map(S.ev.map(e=>[e.id,e]));
+  rows.forEach(r=>{const n=normEv(r);m.set(n.id,n);});
+  S.ev=[...m.values()].sort((a,b)=>a.ts-b.ts).slice(-1200);
+  jset(K.ev,S.ev);
+}
+async function syncZona(){
+  if(!online()){S.be={ok:null,msg:'modo local'};return render();}
+  try{
+    const since=new Date(Date.now()-3*3600e3).toISOString();
+    const rows=await sbGet('eventos?select=id,created_at,estado,municipio,parroquia,tipo,origen,nota&estado=eq.'+enc(edo.value)+'&municipio=eq.'+enc(mun.value)+'&created_at=gte.'+since+'&order=created_at.desc&limit=500');
+    mergeEv(rows);
+    S.pgRemote=await sbGet('programados?select=id,created_at,estado,municipio,parroquia,fecha,h0,h1,fuente,url_fuente,verificados&estado=eq.'+enc(edo.value)+'&municipio=eq.'+enc(mun.value)+'&order=fecha.asc&limit=200');
+    S.be={ok:true,msg:'conectado'};
+  }catch(e){S.be={ok:false,msg:String(e.message||e)};}
+  render();
+}
+async function flush(){
+  if(!online()||!S.pend.length) return;
+  for(const p of [...S.pend]){
+    try{
+      const r=await fetch(base()+'/rest/v1/'+p.tabla,{method:'POST',headers:Object.assign(H(),{Prefer:'return=minimal'}),body:JSON.stringify(p.row)});
+      if(!r.ok) throw new Error(await r.text());
+      S.pend=S.pend.filter(x=>x.id!==p.id); jset(K.pend,S.pend);
+    }catch(e){ break; }
+  }
+}
+
+/* ===================== estado de zona ===================== */
+function hoyLocal(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+function programadoActivo(nombre){
+  const hoy=hoyLocal();
+  const hhmm=new Date().toTimeString().slice(0,5);
+  const p=todosProg().find(x=>x.parroquia===nombre&&x.fecha===hoy&&x.h0&&x.h1&&hhmm>=x.h0&&hhmm<=x.h1);
+  return p?(p.h0+'–'+p.h1+' · '+p.fuente):null;
+}
+function todosProg(){ return S.pg.concat(S.pgRemote||[]).filter(p=>p.estado===edo.value&&p.municipio===mun.value); }
+function estadoZona(nombre){
+  const ev=S.ev.filter(e=>e.parroquia===nombre && e.municipio===mun.value && mins(e.ts)<VENTANA);
+  const sin=ev.filter(e=>e.tipo==='corte').length, vol=ev.filter(e=>e.tipo==='retorno').length;
+  const flu=ev.filter(e=>e.tipo==='fluctuacion').length;
+  const activo=programadoActivo(nombre);
+  if(sin>=3&&sin>vol) return {c:'off',t:'SIN LUZ',det:sin+' cortes · '+vol+' retornos'};
+  if(vol>=1&&vol>=sin) return {c:'on',t:'CON LUZ',det:vol+' retornos · '+sin+' cortes'};
+  if(activo) return {c:'prog',t:'PROGRAMADO',det:activo};
+  if(flu>=2) return {c:'nod',t:'FLUCTUANDO',det:flu+' fluctuaciones · sin corte confirmado'};
+  return {c:'nod',t:'SIN DATOS',det:'sin reportes en 40 min'};
+}
+
+/* ===================== render ===================== */
+function render(){
+  const pars=DIVISION[edo.value][mun.value]||[];
+  let sin=0,con=0,nod=0;
+  par.innerHTML=pars.map(p=>{
+    const s=estadoZona(p);
+    if(s.c==='off')sin++; else if(s.c==='on')con++; else if(s.c==='nod')nod++;
+    return '<div class="card"><div class="row"><b>'+p+'</b><span class="badge b-'+s.c+'">'+s.t+'</span></div><small>'+s.det+'</small></div>';
+  }).join('')||'<div class="card"><small>Sin parroquias cargadas para este municipio.</small></div>';
+  $('#resumen').textContent=mun.value+': '+sin+' sin luz · '+con+' con luz · '+nod+' sin datos';
+  $('#hora').textContent=new Date().toLocaleTimeString('es-VE',{hour:'2-digit',minute:'2-digit'});
+  $('#be').innerHTML = !online() ? '<span class="pill">modo local</span>' :
+    S.be.ok===null?'<span class="pill">conectando…</span>' :
+    S.be.ok?('<span class="pill ok">conectado'+(S.pend.length?' · '+S.pend.length+' en cola':'')+'</span>') :
+    ('<span class="pill bad">error: '+String(S.be.msg).slice(0,60)+'</span>');
+  $('#modo').textContent = online()? (S.be.ok?'Supabase · compartido':'Supabase · reintentando') : 'datos en este teléfono';
+
+  const prz=todosProg();
+  $('#progList').innerHTML = prz.length? prz.map(p=>{
+    const v=p.verificados||0;
+    return '<div class="card"><div class="row"><b>'+(p.parroquia||'—')+'</b><span class="badge b-prog">'+p.fecha+' '+(p.h0||'')+'–'+(p.h1||'')+'</span></div>'+
+      '<small>'+p.fuente+(v<2?' · <b>no confirmado</b>':' · '+v+' confirmaciones')+'</small></div>';
+  }).join('') : '<div class="card"><small>Sin programados para esta zona.</small></div>';
+
+  $('#stats').textContent=S.ev.length+' eventos · '+S.pend.length+' en cola';
+  $('#hist').innerHTML=S.ev.slice().sort((a,b)=>b.ts-a.ts).slice(0,40).map(e=>
+    '<div class="card"><div class="row"><b>'+e.parroquia+'</b><span class="badge b-'+(e.tipo==='corte'?'off':e.tipo==='retorno'?'on':'nod')+'">'+e.tipo+'</span></div>'+
+    '<small>'+new Date(e.ts).toLocaleString('es-VE')+' · '+e.municipio+(e.nota?' · '+e.nota:'')+(e.origen!=='manual'?' · '+e.origen:'')+'</small></div>').join('')
+    ||'<div class="card"><small>Todavía no hay reportes guardados.</small></div>';
+}
+
+/* ===================== acciones ===================== */
+$('#enviar').onclick=async()=>{
+  const tipo=$('#rTipo').value, nota=$('#rNota').value.trim(), parroquia=$('#rPar').value;
+  const row={estado:edo.value,municipio:mun.value,parroquia:parroquia,tipo:tipo,origen:'manual',nota:nota||null,device_id:S.dev};
+  S.ev.push({id:'l-'+uuid(),ts:Date.now(),estado:row.estado,municipio:row.municipio,parroquia:parroquia,tipo:tipo,origen:'manual',nota:nota});
+  jset(K.ev,S.ev);
+  if(online()){ S.pend.push({id:uuid(),tabla:'eventos',row:row}); jset(K.pend,S.pend); await flush(); }
+  $('#rNota').value='';
+  $('#msg').textContent = online()
+    ? (S.pend.length? '⚠ Guardado en el teléfono, se enviará al recuperar conexión.' : '✔ Reporte enviado a la comunidad.')
+    : '✔ Guardado en este teléfono (modo local).';
+  render(); if(online()) syncZona();
+};
+$('#pAdd').onclick=async()=>{
+  const fecha=$('#pFecha').value;
+  if(!fecha){ alert('Falta la fecha del programado'); return; }
+  const row={estado:edo.value,municipio:mun.value,parroquia:$('#pPar').value,fecha:fecha,
+    h0:$('#pH0').value||null,h1:$('#pH1').value||null,fuente:$('#pFuente').value,url_fuente:$('#pUrl').value||null,verificados:0};
+  S.pg.push(row); jset(K.pg,S.pg);
+  if(online()){ S.pend.push({id:uuid(),tabla:'programados',row:row}); jset(K.pend,S.pend); await flush(); await syncZona(); }
+  $('#pFecha').value='';$('#pH0').value='';$('#pH1').value='';$('#pUrl').value='';
+  render();
+};
+$('#refrescar').onclick=()=>syncZona();
+$$('.tabs button').forEach(b=>b.onclick=()=>{
+  $$('.tabs button').forEach(x=>x.classList.toggle('on',x===b));
+  $$('main section').forEach(s=>{s.hidden = s.id!==b.dataset.t;});
+  render();
+});
+
+/* ===================== ajustes ===================== */
+function pintarCfg(){
+  $('#cfgUrl').value=S.cfg.url||''; $('#cfgKey').value=S.cfg.key||'';
+  $('#cfgEstado').textContent = online()? (S.be.ok?'conectado':(S.be.ok===false?'error':'sin conectar')) : 'no configurado';
+  $('#modo').textContent = online()? (S.be.ok?'Supabase · compartido':(S.be.ok===false?'Supabase · sin conectar':'Supabase · conectando…')) : 'datos en este teléfono';
+}
+$('#cfgSave').onclick=async()=>{
+  const url=$('#cfgUrl').value.trim().replace(/\/+$/,''), key=$('#cfgKey').value.trim();
+  if(!/^https:\/\/[a-z0-9-]+\.supabase\.(co|in)$/i.test(url)){ $('#cfgMsg').innerHTML='<span class="bad">URL inválida. Debe ser https://&lt;ref&gt;.supabase.co</span>'; return; }
+  if(key.startsWith('sb_secret')){ $('#cfgMsg').innerHTML='<span class="bad">Esa es la secret key: nunca debe ir en la app. Usa la publishable.</span>'; return; }
+  const okKey = key.startsWith('sb_publishable_') || key.split('.').length>=3;
+  if(!okKey){ $('#cfgMsg').innerHTML='<span class="bad">Esa no parece una key válida (sb_publishable_... o el JWT anon).</span>'; return; }
+  S.cfg={url:url,key:key}; jset(K.cfg,S.cfg); S.be={ok:null,msg:''};
+  $('#cfgMsg').textContent='Probando…';
+  await flush(); await syncZona();
+  $('#cfgMsg').innerHTML = S.be.ok
+    ? '<span class="ok">✔ Conectado. Las tablas eventos/programados responden.</span>'
+    : '<span class="bad">✖ '+String(S.be.msg).slice(0,140)+' — revisa el schema.sql y que la key sea la anon/publishable.</span>';
+  pintarCfg();
+};
+$('#cfgClear').onclick=()=>{S.cfg={url:'',key:''};jset(K.cfg,S.cfg);S.be={ok:null,msg:''};S.pgRemote=[];$('#cfgMsg').textContent='Modo local activo.';pintarCfg();render();};
+
+/* ===================== arranque ===================== */
+if('serviceWorker' in navigator && location.protocol==='https:'){ navigator.serviceWorker.register('sw.js').catch(()=>{}); }
+window.addEventListener('online',()=>{flush().then(syncZona);});
+pintarCfg();
+render();
+if(online()) syncZona();
+setInterval(()=>{ if(online()) syncZona(); else render(); }, 60000);
+</script>
+</body>
+</html>

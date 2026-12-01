@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LuzVE — prototipo</title>
+<style>
+:root{--bg:#0e1116;--card:#161b22;--line:#2a313c;--tx:#e6edf3;--mut:#8b949e;--on:#3fb950;--off:#f85149;--prog:#d29922;--acc:#58a6ff}
+*{box-sizing:border-box}body{margin:0;font:14px/1.4 system-ui,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--tx)}
+header{padding:14px 16px 8px;border-bottom:1px solid var(--line);display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+h1{font-size:17px;margin:0}.sub{color:var(--mut);font-size:12px}
+main{padding:12px;max-width:880px;margin:0 auto}
+.tabs{display:flex;gap:6px;margin:12px 0}
+.tabs button{flex:1;background:var(--card);color:var(--mut);border:1px solid var(--line);padding:9px;border-radius:8px;font-weight:600}
+.tabs button.on{color:var(--tx);border-color:var(--acc)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:10px}
+.row{display:flex;justify-content:space-between;gap:8px;align-items:center}
+.badge{font-size:11px;padding:2px 8px;border-radius:20px;font-weight:700}
+.b-off{background:#3d1418;color:var(--off)}.b-on{background:#0f2f19;color:var(--on)}.b-prog{background:#3a2d0d;color:var(--prog)}
+select,input,button{background:#0d1117;color:var(--tx);border:1px solid var(--line);border-radius:8px;padding:9px;font:inherit;width:100%}
+label{font-size:12px;color:var(--mut);display:block;margin:8px 0 4px}
+.btn{background:var(--acc);color:#06213f;font-weight:700;border:0;cursor:pointer}
+.btn2{background:#21262d;color:var(--tx);cursor:pointer}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+ul{list-style:none;padding:0;margin:0}li{padding:8px 0;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;font-size:13px}
+small{color:var(--mut)}
+</style>
+</head>
+<body>
+<header>
+  <h1>⚡ LuzVE</h1><span class="sub">prototipo · datos locales · modelo Zulia/Maracaibo</span>
+</header>
+<main>
+  <div class="tabs">
+    <button class="on" data-t="estado">Estado</button>
+    <button data-t="reportar">Reportar</button>
+    <button data-t="programados">Programados</button>
+    <button data-t="historial">Historial</button>
+  </div>
+
+  <section id="estado">
+    <div class="grid">
+      <div><label>Estado</label><select id="sEdo"></select></div>
+      <div><label>Municipio</label><select id="sMun"></select></div>
+    </div>
+    <div class="card" style="margin-top:10px">
+      <div class="row"><b id="resumen">—</b><small id="hora"></small></div>
+    </div>
+    <div id="lista"></div>
+  </section>
+
+  <section id="reportar" hidden>
+    <div class="card">
+      <div class="row"><b>Reportar corte o retorno</b></div>
+      <label>Parroquia / sector</label><select id="rPar"></select>
+      <label>Tipo</label>
+      <select id="rTipo"><option value="corte">Se fue la luz</option><option value="retorno">Volvió la luz</option><option value="fluctuacion">Fluctuación / bajón</option></select>
+      <label>Nota (opcional)</label><input id="rNota" placeholder="Ej: sonó el transformador, huele a quemado">
+      <div style="height:10px"></div>
+      <button class="btn" id="enviar">Enviar reporte</button>
+      <p><small id="msg"></small></p>
+    </div>
+    <div class="card"><small>Regla del modelo: con ≥3 reportes "sin luz" en la parroquia en los últimos 30 min se marca <b>SIN LUZ</b>; un reporte "volvió" marca retorno si es mayoría.</small></div>
+  </section>
+
+  <section id="programados" hidden>
+    <div class="card">
+      <div class="row"><b>Programados (mantenimiento oficial)</b><span class="badge b-prog">carga manual</span></div>
+      <p><small>En este prototipo los cortes programados se cargan a mano y se guardan con fuente y fecha. En producción: fuentes A–E (ver nota técnica).</small></p>
+    </div>
+    <div id="progList"></div>
+    <div class="card">
+      <label>Parroquia</label><select id="pPar"></select>
+      <div class="grid"><div><label>Fecha</label><input id="pFecha" type="date"></div><div><label>De / a</label><div class="grid"><input id="pH0" placeholder="08:00"><input id="pH1" placeholder="12:00"></div></div></div>
+      <label>Fuente</label><select id="pFuente"><option>CORPOELEC.gob.ve</option><option>Aviso regional</option><option>Comunidad</option></select>
+      <div style="height:10px"></div><button class="btn" id="pAdd">Agregar programado</button>
+    </div>
+  </section>
+
+  <section id="historial" hidden>
+    <div class="card"><div class="row"><b>Mis cortes registrados</b><small id="stats"></small></div></div>
+    <div id="hist"></div>
+  </section>
+</main>
+
+<script>
+const LS = {
+  d:(()=>{try{return JSON.parse(localStorage.getItem('luzve'))||{eventos:[],programados:[]}}catch(e){return {eventos:[],programados:[]}}})(),
+  save(){try{localStorage.setItem('luzve',JSON.stringify(this.d))}catch(e){}}
+};
+
+const DIVISION = {
+ "Zulia":{"Maracaibo":["Idelfonso Vásquez","Venancio Pulgar","Caracciolo Parra Pérez","Olegario Villalobos","Chiquinquirá","Juana de Ávila","Coquivacoa","San Isidro","Antonio Borjas Romero","Raúl Leoni","Cacique Mara","Francisco E. Bustamante","Bolívar","Luis Hurtado Higuera"],
+  "San Francisco":["San Rafael","El Bajo","Nueva San Francisco"],"Cabimas":["Carmen Herrera","Germán Ríos Linares","Ambrosio"],
+  "Machiques":["Machiques","Tucucu"],"Villa del Rosario":["Villa del Rosario","El Rosario de Perijá"],"Jesús Enrique Lossada":["La Concepción","Sinamaica"]},
+ "Distrito Capital":{"Libertador":["Catia","Petare","Antímano","El Valle","Caricuao","El Recreo","La Candelaria"]},
+ "Miranda":{"Sucre":["Leoncio Martínez","Filas de Mariche"],"Baruta":["Baruta","Las Minas"],"Chacao":["Chacao","Casanova","Los Palos Grandes"],"Guaicaipuro":["Los Teques","Cecilio Acosta"]},
+ "Carabobo":{"Valencia":["San José","San Blas","La Candelaria","Catedral","El Socorro"],"Naguanagua":["Naguanagua"],"San Diego":["San Diego"]},
+ "Lara":{"Iribarren":["Santa Rosa","Catedral","Juan de Villegas","Tamaca"]},
+ "Anzoátegui":{"Sotillo":["Puerto La Cruz","Pozuelos"],"Anaco":["Anaco","Viento Fresco"],"Bolívar":["Lechería","El Tigre"]},
+ "Táchira":{"San Cristóbal":["Pueblo Nuevo","La Concordia"]},"Mérida":{"Libertador":["Zumba","Milla"]},
+ "Aragua":{"Girardot":["Las Delicias","Candelaria"],"Santiago Mariño":["Turmero","Samanes"]},
+ "Bolívar":{"Heres":["Ciudad Bolívar"],"Caroní":["San Félix","Alta Vista"]},
+ "Falcón":{"Miranda":["Coro","San Gabriel"],"Colina":["La Vela de Coro"]},
+ "Portuguesa":{"Páez":["Acarigua","Araure"]},"Barinas":{"Barinas":["Alto Barinas"]},"Sucre":{"Sucre":["Cumaná"]},
+ "Monagas":{"Maturín":["Punta de Mata"]},"Trujillo":{"Valera":["Valera"]},"Yaracuy":{"San Felipe":["San Felipe"]},
+ "Cojedes":{"Ezequiel Zamora":["San Carlos"]},"Guárico":{"Infante":["Valle de la Pascua"]},"Apure":{"San Fernando":["San Fernando"]},
+ "Vargas":{"Vargas":["Maiquetía","Catia La Mar"]},"Nueva Esparta":{"Mariño":["Porlamar","Pampatar"]},
+ "Delta Amacuro":{"Tucupita":["Tucupita"]},"Amazonas":{"Atures":["Puerto Ayacucho"]}
+};
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const d=LS.d;
+const edo=$('#sEdo'), mun=$('#sMun'), par=$('#lista');
+Object.keys(DIVISION).forEach(e=>edo.add(new Option(e,e)));
+function fillMun(){mun.innerHTML='';Object.keys(DIVISION[edo.value]).forEach(m=>mun.add(new Option(m,m)));fillPar();render();}
+function fillPar(){
+  const p=mun.value, m=document.querySelector('#rPar'), pp=document.querySelector('#pPar');
+  [m,pp].forEach(s=>{s.innerHTML='';(DIVISION[edo.value][p]||[]).forEach(x=>s.add(new Option(x,x)))});
+}
+edo.onchange=fillMun; mun.onchange=fillPar;
+fillMun();
+
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{
+  $$('.tabs button').forEach(x=>x.classList.toggle('on',x===b));
+  ['estado','reportar','programados','historial'].forEach(id=>$('#'+id).hidden = id!==b.dataset.t);
+  render();
+});
+function minutos(t){return Math.round((Date.now()-t)/60000);}
+function estadoParroquia(nombre){
+  const cut=40; // ventana
+  const ev=d.eventos.filter(e=>e.parroquia===nombre && minutos(e.t)<cut);
+  const sin=ev.filter(e=>e.tipo==='corte').length, vol=ev.filter(e=>e.tipo==='retorno').length;
+  const progs=d.programados.filter(p=>p.parroquia===nombre);
+  if(sin>=3 && sin>vol) return {e:'off',t:'SIN LUZ',n:sin};
+  if(vol>=1 && vol>=sin) return {e:'on',t:'CON LUZ',n:vol};
+  if(progs.length) return {e:'prog',t:'PROGRAMADO',n:progs.length};
+  return {e:'on',t:'SIN DATOS',n:0};
+}
+function render(){
+  const pars = DIVISION[edo.value][mun.value]||[];
+  let sin=0, con=0;
+  par.innerHTML = pars.map(p=>{
+    const s=estadoParroquia(p);
+    if(s.e==='off')sin++; if(s.e==='on'&&s.t!=='SIN DATOS')con++;
+    return `<div class="card"><div class="row"><b>${p}</b><span class="badge b-${s.e==='off'?'off':s.e==='prog'?'prog':'on'}">${s.t}</span></div>
+      <small>${s.n? s.n+' reportes recientes':'sin reportes en 40 min'}</small></div>`;
+  }).join('');
+  $('#resumen').textContent = `${mun.value}: ${sin} sin luz · ${con} con luz`;
+  $('#hora').textContent = navigator.onLine ? new Date().toLocaleTimeString('es-VE',{hour:'2-digit',minute:'2-digit'}) : 'sin conexión';
+  $('#progList').innerHTML = d.programados.filter(p=>p.estado===edo.value&&p.municipio===mun.value)
+    .map(p=>`<div class="card"><div class="row"><b>${p.parroquia}</b><span class="badge b-prog">${p.fecha} ${p.h0}–${p.h1}</span></div><small>${p.fuente}</small></div>`).join('')||'<div class="card"><small>Sin programados para esta zona.</small></div>';
+  $('#stats').textContent = `${d.eventos.length} eventos`;
+  $('#hist').innerHTML = [...d.eventos].reverse().slice(0,30).map(e=>
+    `<div class="card"><div class="row"><b>${e.parroquia}</b><span class="badge b-${e.tipo==='corte'?'off':'on'}">${e.tipo}</span></div>
+    <small>${new Date(e.t).toLocaleString('es-VE')} ${e.nota?('· '+e.nota):''}</small></div>`).join('');
+}
+$('#enviar').onclick=()=>{
+  LS.d.eventos.push({parroquia:$('#rPar').value,tipo:$('#rTipo').value,nota:$('#rNota').value,t:Date.now(),estado:edo.value,municipio:mun.value});
+  LS.save(); $('#rNota').value=''; $('#msg').textContent='✔ Reporte guardado. '; render();
+  $('#msg').textContent += navigator.onLine ? 'Si tuvieras backend, se sincroniza.' : 'Sigue sin conexión, se enviará al volver.';
+};
+$('#pAdd').onclick=()=>{
+  LS.d.programados.push({estado:edo.value,municipio:mun.value,parroquia:$('#pPar').value,fecha:$('#pFecha').value,h0:$('#pH0').value,h1:$('#pH1').value,fuente:$('#pFuente').value});
+  LS.save(); render();
+};
+render();
+</script>
+</body>
+</html>
